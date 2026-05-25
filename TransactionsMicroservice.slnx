@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="src/TransactionsMicroservice.Domain/TransactionsMicroservice.Domain.csproj" />
+  <Project Path="src/TransactionsMicroservice.Application/TransactionsMicroservice.Application.csproj" />
+  <Project Path="src/TransactionsMicroservice.Infrastructure/TransactionsMicroservice.Infrastructure.csproj" />
+  <Project Path="src/TransactionsMicroservice.Contracts/TransactionsMicroservice.Contracts.csproj" />
+  <Project Path="src/TransactionsMicroservice.API/TransactionsMicroservice.API.csproj" />
+  <Project Path="tests/TransactionsMicroservice.UnitTests/TransactionsMicroservice.UnitTests.csproj" />
+  <Project Path="tests/TransactionsMicroservice.IntegrationTests/TransactionsMicroservice.IntegrationTests.csproj" />
+</Solution>
