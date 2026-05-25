@@ -12,10 +12,10 @@ dotnet build TransactionsMicroservice.slnx
 dotnet test tests/TransactionsMicroservice.UnitTests/
 
 # Run a single test class
-dotnet test tests/TransactionsMicroservice.UnitTests/ --filter "FullyQualifiedName~CreateUserCommandHandlerTests"
+dotnet test tests/TransactionsMicroservice.UnitTests/ --filter "FullyQualifiedName~CreateTransferCommandHandlerTests"
 
 # Run a single test method
-dotnet test tests/TransactionsMicroservice.UnitTests/ --filter "FullyQualifiedName~CreateUserCommandHandlerTests.Handle_WithValidData_CreatesUserAndReturnsId"
+dotnet test tests/TransactionsMicroservice.UnitTests/ --filter "FullyQualifiedName~CreateTransferCommandHandlerTests.Handle_WithValidData_CreatesTransactionAndReturnsId"
 
 # Add a new EF Core migration (run from solution root)
 dotnet ef migrations add <MigrationName> \
@@ -46,12 +46,12 @@ Infrastructure types must never appear in the API layer except via `AddInfrastru
 
 **Result monad** — handlers return `Result<T>` (a readonly struct). Use implicit operators:
 ```csharp
-return UserErrors.NotFound;   // Error → Result<T>
-return user.Id;               // T → Result<T>
+return TransactionErrors.NotFound;   // Error → Result<T>
+return transaction.Id;               // T → Result<T>
 ```
 Never read `.Value` without checking `.IsSuccess` first.
 
-**CQRS** — MediatR 14. Each operation lives in its own folder under `Application/Users/Commands/<Name>/` or `Application/Users/Queries/<Name>/`. Each folder contains the record (command/query), its handler, and optionally its FluentValidation validator.
+**CQRS** — MediatR 14. Each operation lives in its own folder under `Application/Transactions/Commands/<Name>/` or `Application/Transactions/Queries/<Name>/`. Each folder contains the record (command/query), its handler, and optionally its FluentValidation validator.
 
 **Pipeline behaviors** — registered in order in `Application/DependencyInjection.cs`:
 1. `LoggingBehavior` — logs request name and elapsed time
@@ -59,7 +59,7 @@ Never read `.Value` without checking `.IsSuccess` first.
 
 `AppValidationException` is caught by `GlobalExceptionHandler` and mapped to HTTP 422 `ValidationProblemDetails`.
 
-**Domain events vs. integration events** — Application handlers publish *domain events* (`UserCreatedDomainEvent` etc.) via `IEventBus` (defined in Domain). `MassTransitEventBus` in Infrastructure translates them to *Contracts integration events* (`UserCreatedEvent` etc.) via a switch expression before publishing to RabbitMQ. To add a new event: create a domain event in `Domain/Events/`, a contracts event in `Contracts/Users/`, and extend the switch in `Infrastructure/Messaging/MassTransitEventBus.cs`.
+**Domain events vs. integration events** — Application handlers publish *domain events* (`TransactionCreatedDomainEvent` etc.) via `IEventBus` (defined in Domain). `MassTransitEventBus` in Infrastructure translates them to *Contracts integration events* (`TransactionCreatedEvent` etc.) via a switch expression before publishing to RabbitMQ. To add a new event: create a domain event in `Domain/Events/`, a contracts event in `Contracts/Transactions/`, and extend the switch in `Infrastructure/Messaging/MassTransitEventBus.cs`.
 
 **HTTP mapping** — `ControllerExtensions` (in `API/Extensions/`) maps `Result<T>` to `IActionResult`. Error codes ending in or containing `.NotFound` become 404; all others become 400. Validation errors never reach this path (they're thrown before handlers return).
 
@@ -68,7 +68,7 @@ Never read `.Value` without checking `.IsSuccess` first.
 ## Adding a New Domain Entity
 
 1. **Domain**: entity class, `I<Entity>Repository : IRepository<T>`, domain events, errors static class
-2. **Application**: commands/queries in `Users/` sibling folder, DTOs, mapping profile, validators
+2. **Application**: commands/queries in `Transactions/` sibling folder, DTOs, mapping profile, validators
 3. **Infrastructure**: `IEntityTypeConfiguration<T>`, extend `ApplicationDbContext.DbSet`, repository class, register in `DependencyInjection.cs`, add migration
 4. **Contracts**: integration events
 5. **API**: controller, extend `MassTransitEventBus` switch

@@ -1,6 +1,6 @@
 # TransactionsMicroservice
 
-Template de microserviço .NET 10 com Clean Architecture, CQRS, EF Core, MassTransit e testes de integração com Testcontainers.
+Microserviço de transferências financeiras em .NET 10 com Clean Architecture, CQRS, ledger de dupla entrada, EF Core (PostgreSQL), MassTransit e testes de integração com Testcontainers.
 
 ---
 
@@ -44,17 +44,17 @@ Domain ← Application ← Infrastructure
 
 ### CQRS
 
-Cada operação vive na sua própria pasta em `Application/Users/Commands/<Nome>/` ou `Application/Users/Queries/<Nome>/`, contendo o record (command/query), seu handler e opcionalmente o validador FluentValidation.
+Cada operação vive na sua própria pasta em `Application/Transactions/Commands/<Nome>/` ou `Application/Transactions/Queries/<Nome>/`, contendo o record (command/query), seu handler e opcionalmente o validador FluentValidation.
 
 **Endpoints disponíveis:**
 
 | Método | Rota | Operação |
 |---|---|---|
-| `POST` | `/users` | Criar usuário |
-| `GET` | `/users/{id}` | Buscar usuário por ID |
-| `GET` | `/users` | Listar usuários (paginado) |
-| `PUT` | `/users/{id}` | Atualizar usuário |
-| `DELETE` | `/users/{id}` | Remover usuário |
+| `POST` | `/transactions` | Criar transferência (`senderUserId`, `receiverUserId`, `amount`, `description`) |
+| `GET` | `/transactions/{id}` | Buscar transferência por ID (com entradas do ledger) |
+| `GET` | `/transactions/user/{userId}` | Listar transferências de um usuário (paginado) |
+
+Todos os endpoints exigem JWT Bearer (`Authorization: Bearer <token>`).
 
 ### Pipeline de behaviors (MediatR)
 
@@ -70,14 +70,23 @@ Registrados em ordem em `Application/DependencyInjection.cs`:
 Handlers retornam `Result<T>` (readonly struct). Use os operadores implícitos:
 
 ```csharp
-return UserErrors.NotFound;   // Error → Result<T>
-return user.Id;               // T → Result<T>
+return TransactionErrors.NotFound;   // Error → Result<T>
+return transaction.Id;               // T → Result<T>
 ```
+
+### Ledger de dupla entrada
+
+Cada transferência criada gera automaticamente duas `LedgerEntry` dentro do agregado `Transaction.Create(...)`:
+
+- **Debit** — lançado para `senderUserId`
+- **Credit** — lançado para `receiverUserId`
+
+As entradas são persistidas via cascade delete com a transação pai.
 
 ### Eventos de domínio vs. integração
 
-- **Eventos de domínio** (`UserCreatedDomainEvent`) são publicados pelos handlers via `IEventBus` (definido no Domain).
-- `MassTransitEventBus` na Infrastructure traduz para **eventos de integração** do Contracts (`UserCreatedEvent`) antes de publicar no RabbitMQ.
+- **Eventos de domínio** (`TransactionCreatedDomainEvent`) são publicados pelos handlers via `IEventBus` (definido no Domain).
+- `MassTransitEventBus` na Infrastructure traduz para **eventos de integração** do Contracts (`TransactionCreatedEvent`) antes de publicar no RabbitMQ.
 
 ---
 
@@ -86,36 +95,38 @@ return user.Id;               // T → Result<T>
 ```
 src/
   TransactionsMicroservice.Domain/
-    Abstractions/          # IRepository<T>, IUnitOfWork, IEventBus, IUserRepository
+    Abstractions/          # IRepository<T>, IUnitOfWork, IEventBus, ITransactionRepository
     Common/                # Result<T>, PagedList<T>, Unit
-    Entities/              # User
-    Errors/                # UserErrors
-    Events/                # UserCreatedDomainEvent, etc.
+    Entities/              # Transaction, LedgerEntry
+    Enums/                 # TransactionStatus, LedgerEntryType
+    Errors/                # TransactionErrors
+    Events/                # TransactionCreatedDomainEvent
   TransactionsMicroservice.Application/
     Common/
       Behaviors/           # LoggingBehavior, ValidationBehavior
+      DTOs/                # TransferDetailsDto, TransferSummaryDto, LedgerEntryDto
       Exceptions/          # AppValidationException
-    Users/
-      Commands/            # CreateUser, UpdateUser, DeleteUser
-      Queries/             # GetUserById, GetUsers
-      Mappings/            # AutoMapper profile
+    Transactions/
+      Commands/            # CreateTransfer (command + handler + validator)
+      Queries/             # GetTransferById, GetTransfersByUser
+      Mappings/            # TransactionMappingProfile (AutoMapper)
   TransactionsMicroservice.Infrastructure/
     Messaging/             # MassTransitEventBus
     Persistence/
       Migrations/          # EF Core migrations
-      Repositories/        # Repository<T>, UserRepository, UnitOfWork
-      Configurations/      # IEntityTypeConfiguration<User>
+      Repositories/        # Repository<T>, TransactionRepository, UnitOfWork
+      Configurations/      # TransactionConfiguration, LedgerEntryConfiguration
       ApplicationDbContext.cs
   TransactionsMicroservice.Contracts/
-    Users/                 # UserCreatedEvent, UserUpdatedEvent, UserDeletedEvent
+    Transactions/          # TransactionCreatedEvent
   TransactionsMicroservice.API/
-    Controllers/           # UsersController
+    Controllers/           # TransactionsController
     Extensions/            # ControllerExtensions (Result<T> → IActionResult)
     Middleware/            # GlobalExceptionHandler
 
 tests/
-  TransactionsMicroservice.UnitTests/       # Handlers com Moq (14 testes)
-  TransactionsMicroservice.IntegrationTests/ # Repositórios com Testcontainers (9 testes)
+  TransactionsMicroservice.UnitTests/       # Handlers com Moq
+  TransactionsMicroservice.IntegrationTests/ # Repositórios com Testcontainers (requer Docker)
 ```
 
 ---
