@@ -4,7 +4,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TransactionsMicroservice.Domain.Abstractions;
 using TransactionsMicroservice.Infrastructure.Messaging;
-using TransactionsMicroservice.Infrastructure.Messaging.Consumers;
 using TransactionsMicroservice.Infrastructure.Persistence;
 using TransactionsMicroservice.Infrastructure.Persistence.Repositories;
 
@@ -19,14 +18,12 @@ public static class DependencyInjection
         services.AddDbContext<ApplicationDbContext>(opts =>
             opts.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
 
-        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<ITransactionRepository, TransactionRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IEventBus, MassTransitEventBus>();
 
         services.AddMassTransit(bus =>
         {
-            bus.AddConsumer<UserCreatedEventConsumer>();
-
             bus.UsingRabbitMq((ctx, cfg) =>
             {
                 cfg.Host(configuration["RabbitMq:Host"], h =>

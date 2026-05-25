@@ -1,5 +1,5 @@
 using MassTransit;
-using TransactionsMicroservice.Contracts.Users;
+using TransactionsMicroservice.Contracts.Transactions;
 using TransactionsMicroservice.Domain.Abstractions;
 using TransactionsMicroservice.Domain.Events;
 
@@ -10,12 +10,14 @@ internal sealed class MassTransitEventBus(IPublishEndpoint endpoint) : IEventBus
     public Task PublishAsync<T>(T message, CancellationToken ct = default) where T : class, IDomainEvent
         => message switch
         {
-            UserCreatedDomainEvent e => endpoint.Publish(
-                new UserCreatedEvent(e.UserId, e.Name, e.Email, e.CreatedAt), ct),
-            UserUpdatedDomainEvent e => endpoint.Publish(
-                new UserUpdatedEvent(e.UserId, e.Name, e.Email), ct),
-            UserDeletedDomainEvent e => endpoint.Publish(
-                new UserDeletedEvent(e.UserId), ct),
+            TransactionCreatedDomainEvent e => endpoint.Publish(
+                new TransactionCreatedEvent(
+                    e.TransactionId,
+                    e.SenderUserId,
+                    e.ReceiverUserId,
+                    e.Amount,
+                    e.Description,
+                    e.CreatedAt), ct),
             _ => endpoint.Publish(message, ct)
         };
 }
